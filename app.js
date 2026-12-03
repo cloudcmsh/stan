@@ -284,8 +284,11 @@
     // 狀態更新時間
     if (state.dayData.attendanceUpdatedAt) {
       const statusText = isLeave ? '請假' : isPresent ? '到校' : '未設定';
-      const byText = state.dayData.attendanceUpdatedBy ? ` (${state.dayData.attendanceUpdatedBy})` : '';
-      el.attMetaValue.textContent = `${statusText}・${shortTime(state.dayData.attendanceUpdatedAt)}${byText}`;
+      const attBy =
+        state.dayData.attendanceUpdatedBy && state.dayData.attendanceUpdatedBy !== '未填寫'
+          ? ` (${state.dayData.attendanceUpdatedBy})`
+          : '';
+      el.attMetaValue.textContent = `${statusText}・${shortTime(state.dayData.attendanceUpdatedAt)}${attBy}`;
       el.attMetaChip.hidden = false;
     } else {
       el.attMetaChip.hidden = true;
@@ -382,7 +385,8 @@
           ? `<span class="other-note-pill">${escapeHtml(rec.note)}</span>`
           : '';
       const timeStr = shortTime(rec.updatedAt);
-      const byStr = rec.updatedBy ? `・${escapeHtml(rec.updatedBy)}` : '';
+      const byStr =
+        rec.updatedBy && rec.updatedBy !== '未填寫' ? `・${escapeHtml(rec.updatedBy)}` : '';
       metaHtml = `
         <div class="period-meta">
           ${noteBadge}
@@ -567,11 +571,6 @@
     const targetDate = state.selectedDate;
     const note = el.attendanceNoteInput.value.trim();
 
-    if (state.dayData.attendance === status && (state.dayData.attendanceNote || '') === note) {
-      showToast(`今日目前已經是「${status === 'present' ? '到校' : '請假'}」狀態`, 'info');
-      return;
-    }
-
     setSyncing(true, '正在更新出缺席狀態...');
     try {
       const updated = await apiPost({
@@ -633,20 +632,6 @@
     const weekday = getWeekday(targetDate);
     const periodInfo = getScheduleForWeekday(weekday).find((p) => p.id === periodId);
     if (!periodInfo) return;
-
-    const existingRec = state.dayData.periods && state.dayData.periods[periodId];
-    if (
-      state.dayData.attendance &&
-      existingRec &&
-      existingRec.location === location &&
-      (existingRec.note || '') === note
-    ) {
-      state.openOtherPeriodId = null;
-      renderAll();
-      const label = location === '其他' && note ? `其他（${note}）` : location;
-      showToast(`${periodInfo.label} 目前已經是「${label}」`, 'info');
-      return;
-    }
 
     setSyncing(true, `正在儲存 ${periodInfo.label} 行蹤...`);
     try {
@@ -826,10 +811,15 @@
       updateCurrentPeriodHighlight();
     }, 30000);
 
-    // 切回分頁時自動重新讀取最新資料（避免畫面停留太久未更新而重複登錄）
+    // 切回分頁時自動重新讀取最新資料（若正在編輯「其他」說明則先略過，避免打到一半的字不見）
     let lastAutoSyncAt = Date.now();
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && !state.isSyncing && Date.now() - lastAutoSyncAt > 10000) {
+      if (
+        !document.hidden &&
+        !state.isSyncing &&
+        !state.openOtherPeriodId &&
+        Date.now() - lastAutoSyncAt > 10000
+      ) {
         lastAutoSyncAt = Date.now();
         loadDate(state.selectedDate);
       }

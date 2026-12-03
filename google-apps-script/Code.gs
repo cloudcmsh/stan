@@ -479,7 +479,7 @@ function doPost(e) {
     const dayData = loadDayData_(sheets.dataSheet, dateStr, sheets.logSheet);
     const now = nowString_();
     const weekdayLabel = body.weekday || '';
-    const recorder = body.recorder || '未填寫';
+    const recorder = String(body.recorder || '').trim();
 
     if (action === 'setAttendance') {
       // 更動到校或請假狀態，既有節次紀錄完整保留不刪除！
