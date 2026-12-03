@@ -488,8 +488,14 @@ function doPost(e) {
         return jsonResponse_({ ok: false, error: '無效的出缺席狀態' });
       }
 
+      const nextNote = body.note !== undefined ? String(body.note) : dayData.attendanceNote || '';
+      // 伺服器端去重：若出缺席狀態與備註皆與目前完全相同，不重複寫入異動日誌
+      if (dayData.attendance === nextStatus && (dayData.attendanceNote || '') === nextNote) {
+        return jsonResponse_({ ok: true, unchanged: true, data: dayData });
+      }
+
       dayData.attendance = nextStatus;
-      dayData.attendanceNote = body.note !== undefined ? String(body.note) : dayData.attendanceNote || '';
+      dayData.attendanceNote = nextNote;
       dayData.attendanceUpdatedAt = now;
       dayData.attendanceUpdatedBy = recorder;
 
@@ -521,6 +527,26 @@ function doPost(e) {
         });
       }
 
+      const periodId = body.periodId;
+      if (!periodId) {
+        return jsonResponse_({ ok: false, error: '缺少 periodId' });
+      }
+
+      const nextLocation = body.location || '';
+      const nextNote = body.note || '';
+      dayData.periods = dayData.periods || {};
+      const existingRec = dayData.periods[periodId];
+
+      // 伺服器端去重：若該節次空間與說明已完全相同（且出缺席狀態已設定），不重複寫入異動日誌
+      if (
+        dayData.attendance &&
+        existingRec &&
+        existingRec.location === nextLocation &&
+        (existingRec.note || '') === nextNote
+      ) {
+        return jsonResponse_({ ok: true, unchanged: true, data: dayData });
+      }
+
       // 若尚未設定出缺席狀態，登錄行蹤時自動設為到校
       if (!dayData.attendance) {
         dayData.attendance = 'present';
@@ -528,15 +554,9 @@ function doPost(e) {
         dayData.attendanceUpdatedBy = recorder;
       }
 
-      const periodId = body.periodId;
-      if (!periodId) {
-        return jsonResponse_({ ok: false, error: '缺少 periodId' });
-      }
-
-      dayData.periods = dayData.periods || {};
       dayData.periods[periodId] = {
-        location: body.location || '',
-        note: body.note || '',
+        location: nextLocation,
+        note: nextNote,
         course: body.course || '',
         teacher: body.teacher || '',
         updatedAt: now,
@@ -574,9 +594,10 @@ function doPost(e) {
       }
 
       const periodId = body.periodId;
-      if (dayData.periods && dayData.periods[periodId]) {
-        delete dayData.periods[periodId];
+      if (!dayData.periods || !dayData.periods[periodId]) {
+        return jsonResponse_({ ok: true, unchanged: true, data: dayData });
       }
+      delete dayData.periods[periodId];
       dayData.clearedPeriods = dayData.clearedPeriods || {};
       dayData.clearedPeriods[periodId] = now;
 

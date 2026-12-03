@@ -66,6 +66,15 @@ input {
   display: none !important;
 }
 
+body.is-syncing .att-btn,
+body.is-syncing .loc-btn,
+body.is-syncing .clear-period-btn,
+body.is-syncing .note-save-btn {
+  pointer-events: none;
+  opacity: 0.72;
+  cursor: wait;
+}
+
 .app-shell {
   min-height: 100vh;
   display: flex;

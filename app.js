@@ -233,6 +233,7 @@
   // ===== UI 狀態更新 =====
   function setSyncing(flag, text = '正在與 Google Sheet 同步...') {
     state.isSyncing = flag;
+    document.body.classList.toggle('is-syncing', flag);
     el.loadingBar.hidden = !flag;
     el.loadingText.textContent = text;
     el.refreshBtn.classList.toggle('spinning', flag);
@@ -566,6 +567,11 @@
     const targetDate = state.selectedDate;
     const note = el.attendanceNoteInput.value.trim();
 
+    if (state.dayData.attendance === status && (state.dayData.attendanceNote || '') === note) {
+      showToast(`今日目前已經是「${status === 'present' ? '到校' : '請假'}」狀態`, 'info');
+      return;
+    }
+
     setSyncing(true, '正在更新出缺席狀態...');
     try {
       const updated = await apiPost({
@@ -627,6 +633,20 @@
     const weekday = getWeekday(targetDate);
     const periodInfo = getScheduleForWeekday(weekday).find((p) => p.id === periodId);
     if (!periodInfo) return;
+
+    const existingRec = state.dayData.periods && state.dayData.periods[periodId];
+    if (
+      state.dayData.attendance &&
+      existingRec &&
+      existingRec.location === location &&
+      (existingRec.note || '') === note
+    ) {
+      state.openOtherPeriodId = null;
+      renderAll();
+      const label = location === '其他' && note ? `其他（${note}）` : location;
+      showToast(`${periodInfo.label} 目前已經是「${label}」`, 'info');
+      return;
+    }
 
     setSyncing(true, `正在儲存 ${periodInfo.label} 行蹤...`);
     try {
@@ -805,6 +825,16 @@
       updateLiveClock();
       updateCurrentPeriodHighlight();
     }, 30000);
+
+    // 切回分頁時自動重新讀取最新資料（避免畫面停留太久未更新而重複登錄）
+    let lastAutoSyncAt = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !state.isSyncing && Date.now() - lastAutoSyncAt > 10000) {
+        lastAutoSyncAt = Date.now();
+        loadDate(state.selectedDate);
+      }
+    });
+
     bindEvents();
     loadDate(state.selectedDate);
   }
