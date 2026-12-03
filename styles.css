@@ -157,13 +157,6 @@ input {
   color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.conn-pill:hover {
-  border-color: var(--border-strong);
-  background: #fff;
 }
 
 .conn-dot {

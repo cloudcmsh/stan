@@ -1,6 +1,4 @@
 (() => {
-  const STORAGE_KEY_API = 'mingyou_api_url';
-  const STORAGE_KEY_RECORDER = 'mingyou_recorder_name';
   const STORAGE_KEY_LOCAL_DB = 'mingyou_local_records_v1';
 
   const OTHER_PRESETS = ['圖書館', '學務處', '教官室', '洗手間', '家長接回', '校外'];
@@ -19,7 +17,6 @@
     connStatusBtn: document.getElementById('connStatusBtn'),
     connStatusLabel: document.getElementById('connStatusLabel'),
     openTimetableBtn: document.getElementById('openTimetableBtn'),
-    openSettingsBtn: document.getElementById('openSettingsBtn'),
     prevDayBtn: document.getElementById('prevDayBtn'),
     nextDayBtn: document.getElementById('nextDayBtn'),
     todayBtn: document.getElementById('todayBtn'),
@@ -39,14 +36,8 @@
     loadingBar: document.getElementById('loadingBar'),
     loadingText: document.getElementById('loadingText'),
     scheduleContainer: document.getElementById('scheduleContainer'),
-    settingsModal: document.getElementById('settingsModal'),
     timetableModal: document.getElementById('timetableModal'),
     timetableGrid: document.getElementById('timetableGrid'),
-    apiUrlInput: document.getElementById('apiUrlInput'),
-    recorderNameInput: document.getElementById('recorderNameInput'),
-    testConnBtn: document.getElementById('testConnBtn'),
-    saveSettingsBtn: document.getElementById('saveSettingsBtn'),
-    testConnResult: document.getElementById('testConnResult'),
     toastContainer: document.getElementById('toastContainer'),
   };
 
@@ -114,15 +105,11 @@
   }
 
   function getApiUrl() {
-    const saved = localStorage.getItem(STORAGE_KEY_API);
-    if (saved !== null) {
-      return saved.trim();
-    }
     return ((window.APP_CONFIG && window.APP_CONFIG.DEFAULT_API_URL) || '').trim();
   }
 
   function getRecorderName() {
-    return (localStorage.getItem(STORAGE_KEY_RECORDER) || '').trim();
+    return '';
   }
 
   function isPeriodCurrentNow(period) {
@@ -720,51 +707,9 @@
   }
 
   // ===== Modal 控制 =====
-  function openSettingsModal() {
-    el.apiUrlInput.value = getApiUrl();
-    el.recorderNameInput.value = getRecorderName();
-    el.testConnResult.hidden = true;
-    el.settingsModal.hidden = false;
-  }
-
   function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) modal.hidden = true;
-  }
-
-  async function testConnection() {
-    const url = el.apiUrlInput.value.trim();
-    el.testConnResult.hidden = false;
-    if (!url) {
-      el.testConnResult.className = 'test-result ok';
-      el.testConnResult.textContent = '網址為空：將使用本機測試模式（資料存在此瀏覽器中）。';
-      return;
-    }
-
-    el.testConnResult.className = 'test-result';
-    el.testConnResult.textContent = '正在測試 Google Sheet 連線...';
-    try {
-      const res = await fetch(`${url}?action=ping&_t=${Date.now()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || '回應格式異常');
-      el.testConnResult.className = 'test-result ok';
-      el.testConnResult.textContent = `連線成功！${json.message || ''} (${json.timestamp || ''})`;
-    } catch (err) {
-      el.testConnResult.className = 'test-result err';
-      el.testConnResult.textContent = `連線失敗：${err.message}。請確認網址是否為「網頁應用程式」結尾 /exec，且部署權限設為「所有人」。`;
-    }
-  }
-
-  function saveSettings() {
-    const url = el.apiUrlInput.value.trim();
-    const recorder = el.recorderNameInput.value.trim();
-    localStorage.setItem(STORAGE_KEY_API, url);
-    localStorage.setItem(STORAGE_KEY_RECORDER, recorder);
-    updateConnectionBadge();
-    closeModal('settingsModal');
-    showToast(url ? '已儲存設定，正在同步 Google Sheet' : '已切換為本機測試模式', 'success');
-    loadDate(state.selectedDate);
   }
 
   // ===== 事件綁定 =====
@@ -838,8 +783,6 @@
     });
 
     // Modal 開關
-    el.openSettingsBtn.addEventListener('click', openSettingsModal);
-    el.connStatusBtn.addEventListener('click', openSettingsModal);
     el.openTimetableBtn.addEventListener('click', () => {
       renderWeeklyTimetableModal();
       el.timetableModal.hidden = false;
@@ -849,14 +792,9 @@
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
     });
 
-    [el.settingsModal, el.timetableModal].forEach((backdrop) => {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.hidden = true;
-      });
+    el.timetableModal.addEventListener('click', (e) => {
+      if (e.target === el.timetableModal) el.timetableModal.hidden = true;
     });
-
-    el.testConnBtn.addEventListener('click', testConnection);
-    el.saveSettingsBtn.addEventListener('click', saveSettings);
   }
 
   // ===== 初始化 =====
